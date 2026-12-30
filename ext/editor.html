@@ -1,0 +1,112 @@
+<!doctype html><meta charset="utf-8"><title>Capture preview</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;font:13px system-ui;background:#17181a;color:#eee;display:flex;flex-direction:column;height:100vh}
+#bar{display:flex;gap:6px;align-items:center;padding:8px 12px;background:#25272a;border-bottom:1px solid #000;flex-wrap:wrap}
+.grp{display:flex;gap:2px;align-items:center;padding:3px;background:#17181a;border-radius:10px}
+button{background:transparent;color:#e8eaed;border:0;border-radius:7px;width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;font:inherit}
+button:hover{background:#3c4043}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #8ab4f8;outline-offset:1px}
+button.on{background:#1a73e8;color:#fff}
+button.pri{background:#188038;color:#fff}button.pri:hover{background:#1e9645}
+button.danger{background:#b3261e;color:#fff}button.danger:hover{background:#d93025}
+button.menu-btn::before{content:'';position:absolute;right:3px;bottom:3px;border:3px solid transparent;border-right-color:#9aa0a6;border-bottom-color:#9aa0a6}
+#zl{width:auto;min-width:52px;padding:0 6px;font-size:12px}
+.sp{flex:1}#info{color:#9aa0a6;padding:0 6px;font-size:12px}
+[data-tip]{position:relative}
+[data-tip]:hover::after,[data-tip]:focus-visible::after{content:attr(data-tip);position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);background:#000;color:#fff;font-size:12px;line-height:1.3;padding:5px 9px;border-radius:6px;white-space:nowrap;z-index:80;pointer-events:none;box-shadow:0 2px 10px #000a;font-weight:400}
+.end [data-tip]:hover::after{left:auto;right:0;transform:none}
+#menu{position:fixed;display:none;grid-template-columns:repeat(3,36px);gap:2px;padding:5px;background:#25272a;border:1px solid #000;border-radius:10px;box-shadow:0 6px 24px #000a;z-index:70}
+#menu.show{display:grid}
+#opts{display:flex;gap:16px;align-items:center;padding:6px 14px;background:#1f2022;border-bottom:1px solid #000;min-height:42px;flex-wrap:wrap}
+.o{display:none;align-items:center;gap:8px}.o.show{display:flex}
+.o>svg{color:#9aa0a6}
+.sw{width:20px;height:20px;border-radius:50%;border:2px solid #4a4d51;padding:0}
+.sw:hover{transform:scale(1.15)}
+input[type=color]{width:30px;height:26px;border:0;padding:0;background:none;cursor:pointer}
+input[type=range]{width:110px;accent-color:#8ab4f8}
+input[type=number]{width:54px;background:#17181a;color:#eee;border:1px solid #3c4043;border-radius:6px;padding:4px 6px}
+.o button{width:30px;height:30px;background:#33363a}.o button.on{background:#1a73e8}
+.o .sw{width:20px;height:20px}
+#bold{font-weight:800;font-size:15px}
+#hint{margin-left:auto;color:#aecbfa;font-size:12.5px}
+#stage{flex:1;overflow:auto;padding:24px;background:conic-gradient(#202124 25%,#1b1c1e 0 50%,#202124 0 75%,#1b1c1e 0) 0 0/20px 20px}
+#wrap{position:relative;margin:0 auto;width:fit-content;box-shadow:0 4px 30px #000b;line-height:0;touch-action:none;cursor:crosshair}
+canvas{display:block}
+#ov{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+#ov.hl{opacity:.4}
+#sel{position:absolute;border:2px dashed #4da3ff;background:#4da3ff33;display:none;pointer-events:none}
+#pk{position:absolute;border:2px solid #34d058;background:#34d05826;display:none;pointer-events:none;box-shadow:0 0 0 1px #0008}
+textarea.tx{position:absolute;margin:0;padding:0;border:0;outline:1px dashed #4da3ff;outline-offset:2px;background:transparent;resize:none;overflow:hidden;white-space:pre;line-height:1.25;field-sizing:content;min-width:3ch;font-family:system-ui,"Segoe UI",sans-serif;z-index:5}
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);background:#202124;border:1px solid #444;padding:10px 18px;border-radius:999px;opacity:0;transition:.25s;pointer-events:none;z-index:90}
+#toast.show{opacity:1;transform:translateX(-50%)}
+</style>
+<div id="bar">
+ <div class="grp">
+  <button data-t="crop" data-icon="crop" data-tip="Crop (C)"></button>
+  <button data-t="erase" data-icon="erase" data-tip="Erase text – fills with the surrounding background (E)"></button>
+  <button data-t="color" data-icon="box" data-tip="Cover with a colour box (B)"></button>
+  <button data-t="pix" data-icon="pix" data-tip="Pixelate (X)"></button>
+  <button data-t="pick" data-icon="pick" data-tip="Select &amp; remove – click an element, or drag an area (R)"></button>
+ </div>
+ <div class="grp">
+  <button data-t="pen" data-icon="pen" data-tip="Pen – hold Shift for a straight line (P)"></button>
+  <button data-t="hl" data-icon="hl" data-tip="Highlighter (H)"></button>
+  <button id="shapeBtn" class="menu-btn" data-tip="Shapes – Shift keeps them straight / square (S)"></button>
+  <button data-t="badge" data-icon="badge" data-tip="Numbered marker (N)"></button>
+  <button data-t="text" data-icon="text" data-tip="Text – click, type, click away (T)"></button>
+ </div>
+ <div class="grp">
+  <button id="undo" data-icon="undo" data-tip="Undo (Ctrl+Z)"></button>
+  <button id="zo" data-icon="zoomout" data-tip="Zoom out (– or Ctrl+scroll)"></button>
+  <button id="zl" data-tip="Actual size">100%</button>
+  <button id="zi" data-icon="zoomin" data-tip="Zoom in (+ or Ctrl+scroll)"></button>
+  <button id="fit" data-icon="fit" data-tip="Fit to window (0)"></button>
+ </div>
+ <span id="info"></span><span class="sp"></span>
+ <div class="grp end">
+  <button id="copy" data-icon="copy" data-tip="Copy image to clipboard"></button>
+  <button class="pri" id="png" data-icon="image" data-tip="Download PNG"></button>
+  <button class="pri" id="pdf" data-icon="pdf" data-tip="Download PDF"></button>
+ </div>
+</div>
+<div id="menu"></div>
+<div id="opts">
+ <div class="o" data-for="color pen hl shape text badge">
+  <button class="sw" data-c="#e53935" style="background:#e53935" data-tip="Red"></button>
+  <button class="sw" data-c="#fbc02d" style="background:#fbc02d" data-tip="Yellow"></button>
+  <button class="sw" data-c="#1e88e5" style="background:#1e88e5" data-tip="Blue"></button>
+  <button class="sw" data-c="#000000" style="background:#000" data-tip="Black"></button>
+  <button class="sw" data-c="#ffffff" style="background:#fff" data-tip="White"></button>
+  <input type="color" id="col" value="#e53935" data-tip="Any colour">
+ </div>
+ <div class="o" data-for="pen hl shape" data-tip="Line thickness">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M4 6h16"/><path d="M4 12h16" stroke-width="5"/><path d="M4 19h16" stroke-width="7"/></svg>
+  <input type="range" id="wid" min="1" max="30" value="4">
+ </div>
+ <div class="o" data-for="shape"><button id="fillBtn" data-icon="box" data-tip="Filled shape (on/off)"></button></div>
+ <div class="o" data-for="text badge" data-tip="Size">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20 9 5l6 15"/><path d="M5 15h8"/><path d="M17 12h4M19 12v8"/></svg>
+  <input type="range" id="fs" min="10" max="96" value="22">
+ </div>
+ <div class="o" data-for="text"><button id="bold" data-tip="Bold">B</button></div>
+ <div class="o" data-for="badge" data-tip="Next number"><input type="number" id="bn" min="1" max="999" value="1"></div>
+ <div class="o" data-for="pix" data-tip="Block size (bigger = stronger)">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>
+  <input type="range" id="blk" min="4" max="40" value="14">
+ </div>
+ <div class="o" data-for="pick" data-tip="Grouping – higher = selects the whole card / section around your click">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="9" width="6" height="6"/><rect x="5" y="5" width="14" height="14" stroke-dasharray="2 3"/><rect x="2" y="2" width="20" height="20" stroke-dasharray="2 3"/></svg>
+  <input type="range" id="lvl" min="1" max="6" value="3" style="width:90px">
+ </div>
+ <div class="o" data-for="pick">
+  <button id="cut" class="danger" data-icon="trash" data-tip="Remove it and close the gap (Enter / Delete)"></button>
+  <button id="blank" data-icon="erase" data-tip="Blank it out, keep the layout"></button>
+  <button id="pkx" data-icon="x" data-tip="Deselect (Esc)"></button>
+ </div>
+ <span id="hint"></span>
+</div>
+<div id="stage"><div id="wrap"><canvas id="c"></canvas><canvas id="ov"></canvas><div id="sel"></div><div id="pk"></div></div></div>
+<div id="toast"></div>
+<script src="editor.js"></script>
